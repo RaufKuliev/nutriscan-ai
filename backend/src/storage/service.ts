@@ -13,6 +13,7 @@ export type StorageConfig = {
   region: string
   bucket: string
   endpoint: string
+  forcePathStyle?: boolean
   cdnBaseUrl?: string
   accessKeyId: string
   secretAccessKey: string
@@ -67,7 +68,7 @@ export class StorageService {
         endpoint: config.endpoint,
         // DigitalOcean Spaces selects the Space region from the endpoint; AWS SDK signing uses us-east-1.
         region: 'us-east-1',
-        forcePathStyle: false,
+        forcePathStyle: config.forcePathStyle ?? false,
         credentials: {
           accessKeyId: config.accessKeyId,
           secretAccessKey: config.secretAccessKey,
@@ -143,6 +144,25 @@ export class StorageService {
     )
   }
 
+  // Server-side object fetch for backend-only consumers (e.g. sending an uploaded
+  // photo to an external AI provider). Not exposed to clients; use presigned GET
+  // URLs (createDownloadUrl) for anything a browser needs to fetch directly.
+  async getObjectBytes(key: string): Promise<{ bytes: Uint8Array; contentType: string }> {
+    const result = await this.s3.send(
+      new GetObjectCommand({
+        Bucket: this.config.bucket,
+        Key: assertSafeObjectKey(key),
+      }),
+    )
+
+    if (!result.Body) {
+      throw new AppError(404, 'NOT_FOUND', 'Storage object not found')
+    }
+
+    const bytes = await result.Body.transformToByteArray()
+    return { bytes, contentType: result.ContentType ?? 'application/octet-stream' }
+  }
+
   publicUrlForKey(key: string) {
     assertSafeObjectKey(key)
     const baseUrl =
@@ -172,6 +192,7 @@ export function storageConfigFromEnv(env: AppEnv): StorageConfig | null {
     region: env.SPACES_REGION,
     bucket: env.SPACES_BUCKET,
     endpoint: env.SPACES_ENDPOINT,
+    forcePathStyle: env.SPACES_FORCE_PATH_STYLE,
     cdnBaseUrl: env.SPACES_CDN_BASE_URL,
     accessKeyId: env.SPACES_ACCESS_KEY_ID,
     secretAccessKey: env.SPACES_SECRET_ACCESS_KEY,

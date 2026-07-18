@@ -11,7 +11,7 @@ import {
   type LoginRequest,
   type MeResponse,
   type RegisterRequest,
-} from '@web-app-demo/contracts'
+} from '@nutriscan-ai/contracts'
 import type { z } from 'zod'
 import { ApiRequestError, HttpClient, type HttpRequestOptions } from '@/platform/api'
 import {
@@ -140,22 +140,25 @@ export class AuthApi {
     schema: TSchema,
     options: HttpRequestOptions = {},
   ): Promise<z.infer<TSchema>> {
-    return this.performAuthenticatedRequest(path, schema, options)
+    return this.performAuthenticatedCall(options, (headers) => this.http.request(path, schema, { ...options, headers }))
   }
 
-  private async performAuthenticatedRequest<TSchema extends z.ZodType>(
-    path: string,
-    schema: TSchema,
+  async requestAuthenticatedRaw(path: string, options: HttpRequestOptions = {}): Promise<Response> {
+    return this.performAuthenticatedCall(options, (headers) => this.http.raw(path, { ...options, headers }))
+  }
+
+  private async performAuthenticatedCall<T>(
     options: HttpRequestOptions,
+    execute: (headers: Headers) => Promise<T>,
     accessTokenOverride?: string,
-  ): Promise<z.infer<TSchema>> {
+  ): Promise<T> {
     const requestEpoch = this.sessionEpoch
     const accessToken = accessTokenOverride ?? this.options.getAccessToken()
     const headers = new Headers(options.headers)
     if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
 
     try {
-      const response = await this.http.request(path, schema, { ...options, headers })
+      const response = await execute(headers)
       if (!this.isSessionEpochCurrent(requestEpoch)) {
         throw new BrowserSessionEpochChangedError('Browser auth session changed')
       }
@@ -182,7 +185,7 @@ export class AuthApi {
       }
 
       this.options.setAccessToken(refreshed.accessToken)
-      return this.performAuthenticatedRequest(path, schema, options, refreshed.accessToken)
+      return this.performAuthenticatedCall(options, execute, refreshed.accessToken)
     }
   }
 

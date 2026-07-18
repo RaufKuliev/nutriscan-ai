@@ -6,7 +6,7 @@ import type { AppEnv } from '../../../env'
 
 const env: AppEnv = {
   PORT: 3000,
-  DATABASE_URL: 'postgresql://superuser:superpassword@localhost:54329/web_app_demo',
+  DATABASE_URL: 'postgresql://superuser:superpassword@localhost:54329/nutriscan_ai',
   JWT_SECRET: 'test-route-secret-at-least-thirty-two-chars-123',
   CORS_ORIGINS: ['https://web.example.com'],
   ACCESS_TOKEN_TTL_SECONDS: 60,
@@ -24,6 +24,7 @@ const env: AppEnv = {
   SPACES_UPLOAD_MAX_BYTES: 10 * 1024 * 1024,
   SPACES_UPLOAD_URL_TTL_SECONDS: 900,
   SPACES_DOWNLOAD_URL_TTL_SECONDS: 300,
+  SPACES_FORCE_PATH_STYLE: false,
   SPACES_PUBLIC_CACHE_CONTROL: 'public, max-age=31536000, immutable',
 }
 
@@ -100,7 +101,7 @@ describe('auth routes', () => {
 
   test('rejects all secure cookie auth writes from untrusted origins before auth service work', async () => {
     const app = createApp({ env, prisma: {} as DbClient })
-    const refreshCookie = `web_app_demo_refresh=${'r'.repeat(32)}`
+    const refreshCookie = `nutriscan_ai_refresh=${'r'.repeat(32)}`
 
     const untrustedLogin = await app.request('/api/auth/login', {
       method: 'POST',

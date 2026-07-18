@@ -1,18 +1,17 @@
 import { Link } from '@tanstack/react-router'
+import { useMemo } from 'react'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
 import { Spinner } from '@/components/ui/spinner'
 import { Typography } from '@/components/ui/typography'
 import { AuthForm, useAuth } from '@/features/auth'
+import { BarcodeScannerCard, FoodsApi, ManualAddCard } from '@/features/foods'
+import { NotificationsApi, RemindersCard } from '@/features/notifications'
+import { AddMealCard, Dashboard, DiaryList, ExportCard, NutritionApi } from '@/features/nutrition'
+import { ProfileApi, ProfileForm, useProfileQuery } from '@/features/profile'
 
 export function HomePage() {
   const auth = useAuth()
@@ -70,6 +69,11 @@ export function HomePage() {
 
 export function AppPage() {
   const auth = useAuth()
+  const nutritionApi = useMemo(() => new NutritionApi(auth.transport), [auth.transport])
+  const profileApi = useMemo(() => new ProfileApi(auth.transport), [auth.transport])
+  const foodsApi = useMemo(() => new FoodsApi(auth.transport), [auth.transport])
+  const notificationsApi = useMemo(() => new NotificationsApi(auth.transport), [auth.transport])
+  const profileQuery = useProfileQuery({ api: profileApi, enabled: auth.isAuthenticated })
 
   if (auth.isBootstrapping) {
     return <LoadingState />
@@ -104,28 +108,20 @@ export function AppPage() {
         <Badge variant="outline" className="w-fit">
           Current user
         </Badge>
-        <Typography variant="h1">
-          {auth.user.displayName ?? auth.user.email}
-        </Typography>
+        <Typography variant="h1">{auth.user.displayName ?? auth.user.email}</Typography>
         <Typography tone="muted">{auth.user.email}</Typography>
       </div>
 
       <Separator />
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Card size="sm">
-          <CardHeader>
-            <CardTitle>User ID</CardTitle>
-            <CardDescription wrap="break">{auth.user.id}</CardDescription>
-          </CardHeader>
-        </Card>
-        <Card size="sm">
-          <CardHeader>
-            <CardTitle>Created</CardTitle>
-            <CardDescription>{new Date(auth.user.createdAt).toLocaleString()}</CardDescription>
-          </CardHeader>
-        </Card>
-      </div>
+      <Dashboard api={nutritionApi} dailyNorm={profileQuery.data?.profile?.effectiveNorm ?? null} />
+      <AddMealCard api={nutritionApi} />
+      <ManualAddCard foodsApi={foodsApi} nutritionApi={nutritionApi} />
+      <BarcodeScannerCard foodsApi={foodsApi} nutritionApi={nutritionApi} />
+      <DiaryList api={nutritionApi} />
+      <ExportCard api={nutritionApi} />
+      <ProfileForm api={profileApi} />
+      <RemindersCard api={notificationsApi} />
     </section>
   )
 }

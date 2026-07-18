@@ -1,3 +1,4 @@
+import { createNotificationsService } from './modules/notifications'
 import { createBackendRuntime, type BackendRuntime } from './runtime'
 
 type CronTask = (runtime: BackendRuntime, now: Date) => Promise<void>
@@ -28,6 +29,13 @@ const cronTasks = {
       },
     })
     console.log(`Cron auth:sessions:cleanup removed ${count} stale sessions.`)
+  },
+  'notifications:push:send-due': async ({ env, prisma }, now) => {
+    const service = createNotificationsService({ db: prisma, env })
+    const result = await service.sendDueReminders(now)
+    console.log(
+      `Cron notifications:push:send-due processed ${result.dueCount} due reminder(s), sent ${result.sentCount} push notification(s), removed ${result.removedStaleSubscriptionCount} stale subscription(s).`,
+    )
   },
 } satisfies Record<string, CronTask>
 

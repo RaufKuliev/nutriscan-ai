@@ -62,6 +62,9 @@ const envSchema = z.object({
   SPACES_REGION: optionalStringSchema,
   SPACES_BUCKET: optionalStringSchema,
   SPACES_ENDPOINT: optionalUrlSchema,
+  // DigitalOcean Spaces uses virtual-hosted-style addressing (bucket.region.digitaloceanspaces.com);
+  // S3-compatible local dev stand-ins such as MinIO commonly require path-style addressing instead.
+  SPACES_FORCE_PATH_STYLE: booleanStringSchema,
   SPACES_CDN_BASE_URL: optionalUrlSchema,
   SPACES_ACCESS_KEY_ID: optionalStringSchema,
   SPACES_SECRET_ACCESS_KEY: optionalStringSchema,
@@ -69,6 +72,17 @@ const envSchema = z.object({
   SPACES_UPLOAD_URL_TTL_SECONDS: z.coerce.number().int().positive().max(7 * 24 * 60 * 60).default(15 * 60),
   SPACES_DOWNLOAD_URL_TTL_SECONDS: z.coerce.number().int().positive().max(7 * 24 * 60 * 60).default(5 * 60),
   SPACES_PUBLIC_CACHE_CONTROL: stringWithDefault('public, max-age=31536000, immutable'),
+  // OpenRouter vision API for AI food-photo recognition (specs/nutriscan-ai.md R1-R4).
+  OPENROUTER_API_KEY: optionalStringSchema,
+  OPENROUTER_MODEL: optionalStringSchema,
+  // USDA FoodData Central manual-food search (specs/nutriscan-ai.md R11). Falls back to
+  // the public DEMO_KEY (30 req/hr, 50/day per IP) when unset — see foods/infrastructure.
+  USDA_API_KEY: optionalStringSchema,
+  // Web Push reminders (specs/nutriscan-ai.md R10). Generate a local pair with
+  // web-push's generateVAPIDKeys() helper — see notifications/infrastructure.
+  VAPID_PUBLIC_KEY: optionalStringSchema,
+  VAPID_PRIVATE_KEY: optionalStringSchema,
+  VAPID_SUBJECT: optionalStringSchema,
 }).superRefine((env, ctx) => {
   validateJwtSecret(env, ctx)
   validateProductionRuntime(env, ctx)
@@ -76,6 +90,7 @@ const envSchema = z.object({
   validateSessionTtls(env, ctx)
   validateTrustedProxy(env, ctx)
   validateStorageEnv(env, ctx)
+  validateVapidEnv(env, ctx)
 })
 
 export type AppEnv = z.infer<typeof envSchema>
@@ -203,6 +218,23 @@ function validateCorsOrigins(env: z.infer<typeof envSchema>, ctx: z.RefinementCt
         code: 'custom',
         path: ['CORS_ORIGINS'],
         message: `CORS_ORIGINS must use HTTPS when COOKIE_SECURE=true: ${origin}`,
+      })
+    }
+  }
+}
+
+function validateVapidEnv(env: z.infer<typeof envSchema>, ctx: z.RefinementCtx) {
+  const vapidKeys = ['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'VAPID_SUBJECT'] as const
+  const vapidConfigured = vapidKeys.some((key) => env[key] !== undefined)
+
+  if (!vapidConfigured) return
+
+  for (const key of vapidKeys) {
+    if (env[key] === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [key],
+        message: `${key} is required when Web Push (VAPID) is configured`,
       })
     }
   }

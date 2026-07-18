@@ -1,4 +1,4 @@
-import type { UserDto } from '@web-app-demo/contracts'
+import type { UserDto } from '@nutriscan-ai/contracts'
 
 export type AuthUserRecord = {
   id: string

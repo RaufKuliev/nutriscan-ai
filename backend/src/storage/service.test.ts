@@ -99,7 +99,7 @@ describe('storageConfigFromEnv', () => {
     expect(
       storageConfigFromEnv({
         PORT: 3000,
-        DATABASE_URL: 'postgresql://superuser:superpassword@localhost:54329/web_app_demo',
+        DATABASE_URL: 'postgresql://superuser:superpassword@localhost:54329/nutriscan_ai',
         JWT_SECRET: '12345678901234567890123456789012',
         CORS_ORIGINS: ['http://localhost:5173'],
         ACCESS_TOKEN_TTL_SECONDS: 900,
@@ -116,6 +116,7 @@ describe('storageConfigFromEnv', () => {
         SPACES_UPLOAD_MAX_BYTES: 10 * 1024 * 1024,
         SPACES_UPLOAD_URL_TTL_SECONDS: 900,
         SPACES_DOWNLOAD_URL_TTL_SECONDS: 300,
+        SPACES_FORCE_PATH_STYLE: false,
         SPACES_PUBLIC_CACHE_CONTROL: 'public, max-age=31536000, immutable',
       }),
     ).toBeNull()

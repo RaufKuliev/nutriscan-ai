@@ -15,6 +15,11 @@ model User {
   createdAt    DateTime      @default(now()) @map("created_at")
   updatedAt    DateTime      @updatedAt @map("updated_at")
   sessions     AuthSession[]
+  mealEntries  MealEntry[]
+  profile      Profile?
+  favoriteFoods FavoriteFood[]
+  pushSubscriptions PushSubscription[]
+  reminderTimes     ReminderTime[]
 
   @@map("users")
 }
@@ -37,4 +42,148 @@ model AuthSession {
   @@index([userId], map: "auth_sessions_user_id_idx")
   @@index([expiresAt], map: "auth_sessions_expires_at_idx")
   @@map("auth_sessions")
+}
+
+enum MealEntrySource {
+  PHOTO
+  MANUAL
+  BARCODE
+  FAVORITE
+
+  @@map("meal_entry_source")
+}
+
+model MealEntry {
+  id        String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  source    MealEntrySource
+  photoObjectKey String?     @map("photo_object_key")
+  loggedAt  DateTime         @map("logged_at")
+  createdAt DateTime         @default(now()) @map("created_at")
+  updatedAt DateTime         @updatedAt @map("updated_at")
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade, map: "meal_entries_user_id_fkey")
+  foodItems MealFoodItem[]
+
+  @@index([userId, loggedAt], map: "meal_entries_user_id_logged_at_idx")
+  @@map("meal_entries")
+}
+
+model MealFoodItem {
+  id           String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  mealEntryId  String    @map("meal_entry_id") @db.Uuid
+  name         String
+  weightGrams  Float     @map("weight_grams")
+  calories     Float
+  proteinGrams Float     @map("protein_grams")
+  fatGrams     Float     @map("fat_grams")
+  carbGrams    Float     @map("carb_grams")
+  // Raw AI-recognized values before any user edit, kept for R3 accuracy evidence and audit.
+  // Null for manual/barcode/favorite entries that were never AI-recognized.
+  aiSuggestion Json?     @map("ai_suggestion")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  mealEntry    MealEntry @relation(fields: [mealEntryId], references: [id], onDelete: Cascade, map: "meal_food_items_meal_entry_id_fkey")
+
+  @@index([mealEntryId], map: "meal_food_items_meal_entry_id_idx")
+  @@map("meal_food_items")
+}
+
+enum ProfileGender {
+  MALE
+  FEMALE
+
+  @@map("profile_gender")
+}
+
+enum ProfileActivityLevel {
+  SEDENTARY
+  LIGHT
+  MODERATE
+  ACTIVE
+  VERY_ACTIVE
+
+  @@map("profile_activity_level")
+}
+
+enum ProfileGoal {
+  LOSE
+  MAINTAIN
+  GAIN
+
+  @@map("profile_goal")
+}
+
+model Profile {
+  id                 String               @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId             String               @unique @map("user_id") @db.Uuid
+  gender             ProfileGender
+  // Storing birth date (not a raw age integer) keeps the calculated age accurate
+  // over time without requiring the user to update their profile every year.
+  birthDate          DateTime             @map("birth_date") @db.Date
+  heightCm           Float                @map("height_cm")
+  weightKg           Float                @map("weight_kg")
+  activityLevel      ProfileActivityLevel @map("activity_level")
+  goal               ProfileGoal
+  manualNormOverride Int?                 @map("manual_norm_override")
+  createdAt          DateTime             @default(now()) @map("created_at")
+  updatedAt          DateTime             @updatedAt @map("updated_at")
+  user               User                 @relation(fields: [userId], references: [id], onDelete: Cascade, map: "profiles_user_id_fkey")
+
+  @@map("profiles")
+}
+
+model PushSubscription {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade, map: "push_subscriptions_user_id_fkey")
+
+  @@index([userId], map: "push_subscriptions_user_id_idx")
+  @@map("push_subscriptions")
+}
+
+model ReminderTime {
+  id        String              @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId    String              @map("user_id") @db.Uuid
+  hour      Int
+  minute    Int
+  createdAt DateTime            @default(now()) @map("created_at")
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade, map: "reminder_times_user_id_fkey")
+  sendLogs  ReminderSendLog[]
+
+  @@unique([userId, hour, minute], map: "reminder_times_user_id_hour_minute_key")
+  @@map("reminder_times")
+}
+
+// One row per (reminder slot, calendar date) that has already been sent, so the
+// notifications:push:send-due cron task never double-sends within the same day even
+// if it's invoked more than once for the same due minute.
+model ReminderSendLog {
+  id             String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  reminderTimeId String       @map("reminder_time_id") @db.Uuid
+  sentDate       DateTime     @map("sent_date") @db.Date
+  createdAt      DateTime     @default(now()) @map("created_at")
+  reminderTime   ReminderTime @relation(fields: [reminderTimeId], references: [id], onDelete: Cascade, map: "reminder_send_logs_reminder_time_id_fkey")
+
+  @@unique([reminderTimeId, sentDate], map: "reminder_send_logs_reminder_time_id_sent_date_key")
+  @@map("reminder_send_logs")
+}
+
+model FavoriteFood {
+  id           String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  name         String
+  weightGrams  Float    @map("weight_grams")
+  calories     Float
+  proteinGrams Float    @map("protein_grams")
+  fatGrams     Float    @map("fat_grams")
+  carbGrams    Float    @map("carb_grams")
+  createdAt    DateTime @default(now()) @map("created_at")
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade, map: "favorite_foods_user_id_fkey")
+
+  @@index([userId], map: "favorite_foods_user_id_idx")
+  @@map("favorite_foods")
 }

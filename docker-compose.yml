@@ -3,7 +3,7 @@ services:
     image: postgres:18-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: web_app_demo
+      POSTGRES_DB: nutriscan_ai
       POSTGRES_USER: superuser
       POSTGRES_PASSWORD: superpassword
     ports:
@@ -11,7 +11,7 @@ services:
     volumes:
       - postgres_18_data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U superuser -d web_app_demo"]
+      test: ["CMD-SHELL", "pg_isready -U superuser -d nutriscan_ai"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -20,7 +20,7 @@ services:
     image: postgres:18-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: web_app_demo_test
+      POSTGRES_DB: nutriscan_ai_test
       POSTGRES_USER: superuser
       POSTGRES_PASSWORD: superpassword
     ports:
@@ -28,7 +28,28 @@ services:
     volumes:
       - postgres_18_test_data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U superuser -d web_app_demo_test"]
+      test: ["CMD-SHELL", "pg_isready -U superuser -d nutriscan_ai_test"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Local S3-compatible stand-in for DigitalOcean Spaces (docs/STORAGE.md). The backend's
+  # storage service (backend/src/storage/service.ts) is provider-agnostic via SPACES_*
+  # env vars, so pointing it at MinIO locally needs no code path separate from production.
+  minio:
+    image: minio/minio:latest
+    restart: unless-stopped
+    environment:
+      MINIO_ROOT_USER: nutriscan-minio
+      MINIO_ROOT_PASSWORD: nutriscan-minio-secret
+    command: server /data --address ":9000" --console-address ":9001"
+    ports:
+      - "127.0.0.1:${MINIO_PORT:-59000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-59001}:9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -36,3 +57,4 @@ services:
 volumes:
   postgres_18_data:
   postgres_18_test_data:
+  minio_data:

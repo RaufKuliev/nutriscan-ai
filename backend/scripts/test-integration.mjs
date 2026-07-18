@@ -64,9 +64,22 @@ if (process.env.TEST_SKIP_DOCKER !== '1') {
     cwd: repositoryRoot,
     env,
   })
-  await waitForComposePostgres('postgres_test', 'web_app_demo_test', env)
+  await waitForComposePostgres('postgres_test', 'nutriscan_ai_test', env)
+  run('bun', ['scripts/ensure-minio.mjs'], { cwd: repositoryRoot, env })
 }
 
 run('bun', ['run', 'prisma:generate'], { env })
 run('bun', ['run', 'prisma:deploy'], { env })
-run('bun', ['test', 'src/modules/auth/auth.integration.test.ts'], { env })
+run('bun', ['run', 'storage:ensure-bucket'], { env })
+run(
+  'bun',
+  [
+    'test',
+    'src/modules/auth/auth.integration.test.ts',
+    'src/modules/nutrition/nutrition.integration.test.ts',
+    'src/modules/profile/profile.integration.test.ts',
+    'src/modules/foods/foods.integration.test.ts',
+    'src/modules/notifications/notifications.integration.test.ts',
+  ],
+  { env },
+)

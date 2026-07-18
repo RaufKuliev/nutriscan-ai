@@ -1,4 +1,4 @@
-import type { LoginRequest, RegisterRequest, UserDto } from '@web-app-demo/contracts'
+import type { LoginRequest, RegisterRequest, UserDto } from '@nutriscan-ai/contracts'
 import { createContext } from 'react'
 import type { AuthenticatedTransport } from '@/platform/api'
 

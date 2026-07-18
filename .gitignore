@@ -35,3 +35,7 @@ backend/.prisma-generate.lock
 .vscode/
 *.swp
 *.swo
+
+# Local agent tooling (not part of the product)
+.claude/
+.supergoal/

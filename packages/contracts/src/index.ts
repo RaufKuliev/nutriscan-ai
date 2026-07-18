@@ -1,2 +1,6 @@
 export * from './auth'
 export * from './errors'
+export * from './foods'
+export * from './notifications'
+export * from './nutrition'
+export * from './profile'

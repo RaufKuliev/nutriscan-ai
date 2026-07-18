@@ -13,6 +13,11 @@ function run(command: string, args: string[], env: NodeJS.ProcessEnv = process.e
     cwd: repositoryRoot,
     env,
     stdio: 'inherit',
+    // On Windows, package-manager-installed CLIs (bun, npm, etc.) resolve on PATH
+    // to a .cmd shim, not a .exe. spawnSync can't execute a .cmd directly without
+    // a shell — it fails with no output. Static, repo-controlled argv here, so
+    // shell interpretation carries no injection risk.
+    shell: process.platform === 'win32',
   })
 
   if (result.status !== 0) {
@@ -62,7 +67,11 @@ export default async function globalSetup() {
 
   if (process.env.E2E_SKIP_DOCKER !== '1') {
     run('docker', [...composeArgs, 'up', '-d', 'postgres_test'], env)
-    await waitForComposePostgres('postgres_test', 'web_app_demo_test', env)
+    await waitForComposePostgres('postgres_test', 'nutriscan_ai_test', env)
+    // MinIO (meal-photo storage) is a single shared instance across dev/test/e2e,
+    // not namespaced per compose project like postgres_test — see scripts/ensure-minio.mjs.
+    run('bun', ['scripts/ensure-minio.mjs'], env)
+    run('bun', ['run', '--cwd', 'backend', 'storage:ensure-bucket'], env)
   }
 
   run('bun', ['run', '--cwd', 'backend', 'prisma:deploy'], env)

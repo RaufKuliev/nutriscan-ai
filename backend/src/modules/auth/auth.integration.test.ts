@@ -28,6 +28,7 @@ maybeDescribe('auth API integration', () => {
     SPACES_UPLOAD_MAX_BYTES: 10 * 1024 * 1024,
     SPACES_UPLOAD_URL_TTL_SECONDS: 900,
     SPACES_DOWNLOAD_URL_TTL_SECONDS: 300,
+    SPACES_FORCE_PATH_STYLE: false,
     SPACES_PUBLIC_CACHE_CONTROL: 'public, max-age=31536000, immutable',
   }
   const prisma = createPrisma(databaseUrl!)
@@ -266,7 +267,7 @@ maybeDescribe('auth API integration', () => {
 
     expect(register.status).toBe(201)
     expect(registerBody.refreshToken).toBeUndefined()
-    expect(setCookie).toContain('web_app_demo_refresh=')
+    expect(setCookie).toContain('nutriscan_ai_refresh=')
     expect(setCookie).toContain('HttpOnly')
     expect(setCookie).toContain('SameSite=Lax')
 
@@ -299,7 +300,7 @@ maybeDescribe('auth API integration', () => {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Cookie: `web_app_demo_refresh=${refreshToken}`,
+        Cookie: `nutriscan_ai_refresh=${refreshToken}`,
       },
       body: JSON.stringify({}),
     })
@@ -333,7 +334,7 @@ maybeDescribe('auth API integration', () => {
     expect(register.headers.get('access-control-allow-origin')).toBe('https://web.example.com')
     expect(register.headers.get('access-control-allow-credentials')).toBe('true')
     expect(registerBody.refreshToken).toBeUndefined()
-    expect(setCookie).toContain('web_app_demo_refresh=')
+    expect(setCookie).toContain('nutriscan_ai_refresh=')
     expect(setCookie).toContain('HttpOnly')
     expect(setCookie).toContain('Secure')
     expect(setCookie).toContain('SameSite=None')

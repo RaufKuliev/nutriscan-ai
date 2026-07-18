@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import type { LoginRequest, RegisterRequest } from '@web-app-demo/contracts'
+import type { LoginRequest, RegisterRequest } from '@nutriscan-ai/contracts'
 import {
   type PropsWithChildren,
   useCallback,
@@ -143,6 +143,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const transport = useMemo(
     () => ({
       request: api.requestAuthenticated.bind(api),
+      raw: api.requestAuthenticatedRaw.bind(api),
     }),
     [api],
   )

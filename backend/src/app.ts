@@ -7,6 +7,10 @@ import type { AppEnv } from './env'
 import { errorResponse, handleError, validationErrorHook } from './http/errors'
 import { createAuthSecurity } from './http/security'
 import { createAuthModule, type AuthHttpEnv } from './modules/auth'
+import { createFoodsModule } from './modules/foods'
+import { createNotificationsModule } from './modules/notifications'
+import { createNutritionModule } from './modules/nutrition'
+import { createProfileModule } from './modules/profile'
 
 type CreateAppOptions = {
   env: AppEnv
@@ -15,6 +19,10 @@ type CreateAppOptions = {
 
 export function createApp({ env, prisma }: CreateAppOptions) {
   const auth = createAuthModule({ db: prisma, env })
+  const nutrition = createNutritionModule({ db: prisma, env, requireAuth: auth.requireAuth })
+  const profile = createProfileModule({ db: prisma, requireAuth: auth.requireAuth })
+  const foods = createFoodsModule({ db: prisma, env, requireAuth: auth.requireAuth })
+  const notifications = createNotificationsModule({ db: prisma, env, requireAuth: auth.requireAuth })
   const app = new OpenAPIHono<AuthHttpEnv>({
     defaultHook: validationErrorHook,
   })
@@ -45,7 +53,7 @@ export function createApp({ env, prisma }: CreateAppOptions) {
   }
   app.get('/', (c) => {
     return c.json({
-      name: 'web_app_demo backend',
+      name: 'nutriscan_ai backend',
       status: 'ok',
     })
   })
@@ -72,11 +80,15 @@ export function createApp({ env, prisma }: CreateAppOptions) {
   })
 
   app.route('/api/auth', auth.routes)
+  app.route('/api/nutrition', nutrition.routes)
+  app.route('/api/profile', profile.routes)
+  app.route('/api/foods', foods.routes)
+  app.route('/api/notifications', notifications.routes)
 
   app.doc('/openapi.json', {
     openapi: '3.0.0',
     info: {
-      title: 'web_app_demo API',
+      title: 'nutriscan_ai API',
       version: '1.0.0',
     },
   })
